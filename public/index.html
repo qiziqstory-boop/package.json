@@ -33,12 +33,12 @@ small{display:block;text-align:right;opacity:.6}
 <audio id="player" controls hidden></audio>
 <p id="status" role="status"></p>
 <script>
-const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+const tg = window.Telegram?.WebApp || {initData:"", initDataUnsafe:{}}; tg.ready?.(); tg.expand?.();
 const $ = id => document.getElementById(id);
 const T = {
- uz:{ph:"Matn yozing…",f:"Ayol ovozi",m:"Erkak ovozi",go:"Ovozga aylantirish",wait:"Tayyorlanmoqda…",ok:"Tayyor. Audio chatga ham yuborildi.",err:"Ovoz yaratilmadi. Qayta urinib ko‘ring."},
- ru:{ph:"Введите текст…",f:"Женский голос",m:"Мужской голос",go:"Озвучить",wait:"Готовим…",ok:"Готово. Аудио отправлено и в чат.",err:"Не удалось озвучить. Попробуйте ещё раз."},
- en:{ph:"Type your text…",f:"Female voice",m:"Male voice",go:"Speak it",wait:"Working…",ok:"Done. The audio was also sent to the chat.",err:"Couldn’t create audio. Try again."}
+ uz:{ph:"Matn yozing…",f:"Ayol ovozi",m:"Erkak ovozi",go:"Ovozga aylantirish",wait:"Tayyorlanmoqda…",ok:"Tayyor.",sent:"Tayyor. Audio chatga ham yuborildi.",err:"Ovoz yaratilmadi. Qayta urinib ko‘ring."},
+ ru:{ph:"Введите текст…",f:"Женский голос",m:"Мужской голос",go:"Озвучить",wait:"Готовим…",ok:"Готово.",sent:"Готово. Аудио отправлено и в чат.",err:"Не удалось озвучить. Попробуйте ещё раз."},
+ en:{ph:"Type your text…",f:"Female voice",m:"Male voice",go:"Speak it",wait:"Working…",ok:"Done.",sent:"Done. The audio was also sent to the chat.",err:"Couldn’t create audio. Try again."}
 };
 const code = tg.initDataUnsafe?.user?.language_code;
 if (T[code]) $("lang").value = code;
@@ -59,7 +59,8 @@ $("go").onclick = async () => {
       body: JSON.stringify({text, voice: $("lang").value + "-" + $("gender").value, initData: tg.initData})});
     if (!r.ok) throw new Error(r.status);
     $("player").src = URL.createObjectURL(await r.blob());
-    $("player").hidden = false; $("status").textContent = t.ok;
+    $("player").hidden = false; $("player").play().catch(()=>{});
+    $("status").textContent = r.headers.get("X-Sent-To-Chat") === "1" ? t.sent : t.ok;
   } catch { $("status").textContent = t.err; }
   $("go").disabled = false;
 };
