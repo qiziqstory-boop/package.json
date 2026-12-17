@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gapirtir</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--fg:var(--tg-theme-text-color,#14213d);
+--box:var(--tg-theme-secondary-bg-color,#eef2f8);--ac:var(--tg-theme-button-color,#1d5fd1);
+--on:var(--tg-theme-button-text-color,#fff)}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+h1{margin:0 0 12px;font-size:28px}
+textarea,select,button{width:100%;border:0;border-radius:12px;padding:14px;font:inherit;color:var(--fg);background:var(--box)}
+textarea{height:40vh;resize:none;border-radius:20px 20px 20px 4px;font-size:18px}
+.row{display:flex;gap:8px;margin:8px 0}
+button{background:var(--ac);color:var(--on);font-weight:600}
+button:disabled{opacity:.5}
+audio{width:100%;margin-top:12px}
+small{display:block;text-align:right;opacity:.6}
+</style>
+</head>
+<body>
+<h1>Gapirtir</h1>
+<textarea id="text" maxlength="1000"></textarea>
+<small id="count">0 / 1000</small>
+<div class="row">
+  <select id="lang"><option value="uz">O‘zbekcha</option><option value="ru">Русский</option><option value="en">English</option></select>
+  <select id="gender"><option value="f"></option><option value="m"></option></select>
+</div>
+<button id="go"></button>
+<audio id="player" controls hidden></audio>
+<p id="status" role="status"></p>
+<script>
+const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+const $ = id => document.getElementById(id);
+const T = {
+ uz:{ph:"Matn yozing…",f:"Ayol ovozi",m:"Erkak ovozi",go:"Ovozga aylantirish",wait:"Tayyorlanmoqda…",ok:"Tayyor. Audio chatga ham yuborildi.",err:"Ovoz yaratilmadi. Qayta urinib ko‘ring."},
+ ru:{ph:"Введите текст…",f:"Женский голос",m:"Мужской голос",go:"Озвучить",wait:"Готовим…",ok:"Готово. Аудио отправлено и в чат.",err:"Не удалось озвучить. Попробуйте ещё раз."},
+ en:{ph:"Type your text…",f:"Female voice",m:"Male voice",go:"Speak it",wait:"Working…",ok:"Done. The audio was also sent to the chat.",err:"Couldn’t create audio. Try again."}
+};
+const code = tg.initDataUnsafe?.user?.language_code;
+if (T[code]) $("lang").value = code;
+let t;
+function ui(){
+  t = T[$("lang").value];
+  $("text").placeholder = t.ph; $("go").textContent = t.go;
+  $("gender").options[0].text = t.f; $("gender").options[1].text = t.m;
+}
+$("lang").onchange = ui; ui();
+$("text").oninput = () => $("count").textContent = $("text").value.length + " / 1000";
+$("go").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) return $("text").focus();
+  $("go").disabled = true; $("status").textContent = t.wait;
+  try {
+    const r = await fetch("/api/tts", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({text, voice: $("lang").value + "-" + $("gender").value, initData: tg.initData})});
+    if (!r.ok) throw new Error(r.status);
+    $("player").src = URL.createObjectURL(await r.blob());
+    $("player").hidden = false; $("status").textContent = t.ok;
+  } catch { $("status").textContent = t.err; }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>
