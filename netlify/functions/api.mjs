@@ -21,6 +21,7 @@ const tg = async (method, body) => {
 };
 
 function getUser(initData) {
+  if (!TOKEN || !initData) return null;
   const p = new URLSearchParams(initData);
   const hash = p.get("hash");
   p.delete("hash");
@@ -43,7 +44,7 @@ async function speak(text, voice) {
 
 export default async (req) => {
   const path = new URL(req.url).pathname;
-  if (!TOKEN) return new Response("BOT_TOKEN yo'q", { status: 500 });
+  if (path !== "/api/tts" && !TOKEN) return new Response("BOT_TOKEN yo'q", { status: 500 });
 
   if (path === "/api/setup") {
     const hook = await tg("setWebhook", { url: `${SITE}/api/bot`, secret_token: SECRET });
@@ -69,16 +70,23 @@ export default async (req) => {
     const { text, voice, initData } = await req.json();
     const user = getUser(initData);
     const clean = String(text || "").trim();
-    if (!user || !clean || clean.length > 1000 || !VOICES[voice])
+    if (!clean || clean.length > 1000 || !VOICES[voice])
       return new Response("bad request", { status: 400 });
     const audio = await speak(clean, VOICES[voice]);
     if (!audio.length) throw new Error("empty audio");
-    const form = new FormData();
-    form.append("chat_id", String(user.id));
-    form.append("title", clean.slice(0, 40));
-    form.append("audio", new Blob([audio], { type: "audio/mpeg" }), "ovoz.mp3");
-    await tg("sendAudio", form);
-    return new Response(audio, { headers: { "Content-Type": "audio/mpeg" } });
+    let sent = false;
+    if (user) {
+      try {
+        const form = new FormData();
+        form.append("chat_id", String(user.id));
+        form.append("title", clean.slice(0, 40));
+        form.append("audio", new Blob([audio], { type: "audio/mpeg" }), "ovoz.mp3");
+        sent = (await tg("sendAudio", form)).ok === true;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return new Response(audio, { headers: { "Content-Type": "audio/mpeg", "X-Sent-To-Chat": sent ? "1" : "0" } });
   } catch (e) {
     console.error(e);
     return new Response("tts failed", { status: 502 });
