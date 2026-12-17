@@ -1,23 +1,11 @@
 import crypto from "node:crypto";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import { TOKEN, SITE, SECRET, tg, connectBot } from "../lib/telegram.mjs";
 
-const TOKEN = process.env.BOT_TOKEN;
-const SITE = process.env.URL;
-const SECRET = crypto.createHash("sha256").update(TOKEN || "").digest("hex");
 const VOICES = {
   "uz-f": "uz-UZ-MadinaNeural", "uz-m": "uz-UZ-SardorNeural",
   "ru-f": "ru-RU-SvetlanaNeural", "ru-m": "ru-RU-DmitryNeural",
   "en-f": "en-US-JennyNeural", "en-m": "en-US-GuyNeural",
-};
-
-const tg = async (method, body) => {
-  const form = body instanceof FormData;
-  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
-    method: "POST",
-    headers: form ? undefined : { "Content-Type": "application/json" },
-    body: form ? body : JSON.stringify(body),
-  });
-  return r.json();
 };
 
 function getUser(initData) {
@@ -47,9 +35,9 @@ export default async (req) => {
   if (path !== "/api/tts" && !TOKEN) return new Response("BOT_TOKEN yo'q", { status: 500 });
 
   if (path === "/api/setup") {
-    const hook = await tg("setWebhook", { url: `${SITE}/api/bot`, secret_token: SECRET });
-    await tg("setChatMenuButton", { menu_button: { type: "web_app", text: "Ovoz", web_app: { url: SITE } } });
-    return Response.json(hook);
+    const { webhook, menu } = await connectBot();
+    const info = await tg("getWebhookInfo", {});
+    return Response.json({ webhook, menu, info: info.result });
   }
 
   if (path === "/api/bot") {
